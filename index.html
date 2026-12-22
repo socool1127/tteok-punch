@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>버럭떡 때리기</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#ffd45e;color:#3a2118;font-family:"Apple SD Gothic Neo","Noto Sans KR",sans-serif;user-select:none;-webkit-user-select:none}
+body{display:flex;flex-direction:column;height:100dvh;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:flex-start}
+h1{font-size:24px;margin:0;font-weight:900}
+header p{margin:2px 0 0;font-size:14px}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border:3px solid #3a2118;border-radius:12px;background:#fff;color:inherit;cursor:pointer}
+#stage{flex:1;min-height:0;position:relative;touch-action:none;cursor:pointer}
+#mon{position:absolute;inset:0;width:100%;height:100%}
+#body{transform-box:fill-box;transform-origin:50% 100%}
+.pop{position:absolute;pointer-events:none;transform:translate(-50%,-100%);background:#fff;border:3px solid #3a2118;border-radius:18px;padding:8px 14px;font-size:24px;font-weight:900;white-space:nowrap;animation:up .9s ease-out forwards}
+.pop:after{content:"";position:absolute;left:50%;bottom:-9px;width:12px;height:12px;background:#fff;border:solid #3a2118;border-width:0 3px 3px 0;transform:translateX(-50%) rotate(45deg)}
+.star{position:absolute;pointer-events:none;font-size:52px;transform:translate(-50%,-50%);animation:star .35s forwards}
+@keyframes up{0%{opacity:0;margin-top:20px}15%{opacity:1;margin-top:0}70%{opacity:1}100%{opacity:0;margin-top:-50px}}
+@keyframes star{to{opacity:0;font-size:96px}}
+footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#n{font-size:36px;font-weight:900;font-variant-numeric:tabular-nums}
+#bar{height:18px;border:3px solid #3a2118;border-radius:12px;background:#fff;overflow:hidden;margin-bottom:12px}
+#fill{height:100%;width:100%;background:#e5452f;transition:width .15s}
+label{font-size:14px;font-weight:700;display:block;margin-bottom:4px}
+</style></head><body>
+<header><div><h1>버럭떡</h1><p>347살 · 찹쌀떡 괴물</p></div><button id="snd" aria-pressed="true">소리 켜짐</button></header>
+<div id="stage" role="button" tabindex="0" aria-label="버럭떡 때리기">
+<svg id="mon" viewBox="0 0 400 420" aria-hidden="true">
+<ellipse cx="200" cy="385" rx="140" ry="16" fill="#d99b2b"/>
+<g id="body" stroke="#3a2118" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+<path d="M120 130 L98 62 L160 104Z M280 130 L302 62 L240 104Z" fill="#e5452f"/>
+<path d="M200 90C300 90 345 190 345 285C345 360 290 380 200 380C110 380 55 360 55 285C55 190 100 90 200 90Z" fill="#a9dcae"/>
+<path d="M82 285Q30 270 28 225M318 285Q370 270 372 225" fill="none"/>
+<circle cx="115" cy="270" r="20" fill="#f58f86" stroke="none"/><circle cx="285" cy="270" r="20" fill="#f58f86" stroke="none"/>
+<g id="ok" fill="none"><path d="M120 185L170 205M280 185L230 205"/><circle cx="152" cy="228" r="9" fill="#3a2118"/><circle cx="248" cy="228" r="9" fill="#3a2118"/><path d="M165 300Q200 275 235 300"/></g>
+<g id="ow" fill="none" style="display:none"><path d="M130 205L165 225L130 245M270 205L235 225L270 245"/><ellipse cx="200" cy="298" rx="24" ry="30" fill="#8c2432"/></g>
+<g id="ko" fill="none" style="display:none"><path d="M133 208L167 242M167 208L133 242M233 208L267 242M267 208L233 242"/><path d="M160 295q13-14 26 0t26 0t26 0"/></g>
+</g></svg></div>
+<label id="lab">버럭떡 체력</label><div id="bar"><div id="fill"></div></div>
+<footer><div><span id="n">0</span>대</div><button id="reset">처음부터</button></footer>
+<script>
+const $=i=>document.getElementById(i),stage=$('stage'),words=['어우!','어우 어우!','아야!','으악!','어우 야~','살살 좀!','떡 살려!','어우… 찰지다'];
+let n=0,hp=30,sound=true,ac,down=false,t;
+const face=f=>['ok','ow','ko'].forEach(i=>$(i).style.display=i===f?'':'none');
+const draw=()=>{$('n').textContent=n;$('fill').style.width=hp/30*100+'%'};
+function voice(at,p){ // "어→우" 모음을 포먼트로 합성
+  const o=ac.createOscillator(),g=ac.createGain();o.type='sawtooth';
+  o.frequency.setValueAtTime(p*1.3,at);o.frequency.exponentialRampToValueAtTime(p*.75,at+.34);
+  g.gain.setValueAtTime(.001,at);g.gain.linearRampToValueAtTime(.9,at+.03);g.gain.setValueAtTime(.8,at+.2);g.gain.exponentialRampToValueAtTime(.001,at+.36);
+  [[620,330,1],[1050,750,.6],[2600,2300,.12]].forEach(([a,b,v])=>{const f=ac.createBiquadFilter(),m=ac.createGain();f.type='bandpass';f.Q.value=7;f.frequency.setValueAtTime(a,at+.08);f.frequency.linearRampToValueAtTime(b,at+.28);m.gain.value=v;o.connect(f).connect(m).connect(g)});
+  g.connect(ac.destination);o.start(at);o.stop(at+.38)}
+function thud(at){const o=ac.createOscillator(),g=ac.createGain();o.frequency.setValueAtTime(190,at);o.frequency.exponentialRampToValueAtTime(45,at+.12);g.gain.setValueAtTime(.7,at);g.gain.exponentialRampToValueAtTime(.001,at+.15);o.connect(g).connect(ac.destination);o.start(at);o.stop(at+.16)}
+function add(c,s,x,y,ms){const e=document.createElement('div');e.className=c;e.textContent=s;stage.append(e);
+  const h=c==='pop'?e.offsetWidth/2:0;e.style.left=Math.max(h,Math.min(stage.clientWidth-h,x))+'px';e.style.top=Math.max(c==='pop'?60:0,y)+'px';setTimeout(()=>e.remove(),ms)}
+function hit(x,y){
+  if(down)return;n++;hp--;
+  let w=words[Math.random()*words.length|0];
+  if(hp<=0){down=true;w='어우… 항복!'}
+  draw();add('star','💥',x,y,350);add('pop',w,x,y-35,900);
+  if(sound){ac=ac||new(window.AudioContext||webkitAudioContext)();ac.resume();const a=ac.currentTime+.01,p=140+Math.random()*70;thud(a);voice(a+.04,p);if(w.startsWith('어우 어우'))voice(a+.42,p*.9)}
+  if(navigator.vibrate)navigator.vibrate(30);
+  const d=x<stage.clientWidth/2?1:-1;
+  $('body').animate([{transform:'none'},{transform:`translateX(${d*22}px) rotate(${d*9}deg) scale(1.12,.82)`},{transform:`rotate(${-d*4}deg) scale(.95,1.07)`},{transform:'none'}],{duration:320,easing:'ease-out'});
+  clearTimeout(t);
+  if(down){face('ko');$('lab').textContent='버럭떡 기절! 곧 다시 일어나요';t=setTimeout(revive,1800)}
+  else{face('ow');t=setTimeout(()=>face('ok'),400)}
+}
+function revive(){clearTimeout(t);down=false;hp=30;face('ok');$('lab').textContent='버럭떡 체력';draw()}
+stage.addEventListener('pointerdown',e=>{e.preventDefault();const r=stage.getBoundingClientRect();hit(e.clientX-r.left,e.clientY-r.top)});
+stage.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();hit(stage.clientWidth/2,stage.clientHeight/2)}});
+$('snd').onclick=()=>{sound=!sound;$('snd').textContent=sound?'소리 켜짐':'소리 꺼짐';$('snd').setAttribute('aria-pressed',sound)};
+$('reset').onclick=()=>{n=0;revive()};
+</script></body></html>
